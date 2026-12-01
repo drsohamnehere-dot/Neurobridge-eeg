@@ -30,6 +30,8 @@ MODEL_DIR = DATA_DIR / "models"
 DB_PATH = DATA_DIR / "neurobridge.sqlite3"
 MAX_UPLOAD_BYTES = int(os.getenv("NB_MAX_UPLOAD_MB", "500")) * 1024 * 1024
 ACCESS_CODE = os.getenv("NB_ACCESS_CODE", "dev-only-change-me")
+# Optional additional shared access codes; comma-separated and stored only in server environment.
+ADDITIONAL_ACCESS_CODES = [code.strip() for code in os.getenv("NB_ACCESS_CODES", "").split(",") if code.strip()]
 SECRET_KEY = os.getenv("NB_SECRET_KEY", "development-secret-change-before-deployment")
 TOKEN_TTL = int(os.getenv("NB_TOKEN_TTL_SECONDS", "43200"))
 ALLOWED_EXTENSIONS = {".edf", ".bdf", ".csv", ".tsv", ".txt", ".json", ".pdf", ".png", ".jpg", ".jpeg", ".webp"}
@@ -188,7 +190,8 @@ def health():
 
 @app.post("/api/auth/login")
 def login(body: LoginBody):
-    if not hmac.compare_digest(body.access_code.encode(), ACCESS_CODE.encode()):
+    accepted_codes = [ACCESS_CODE, *ADDITIONAL_ACCESS_CODES]
+    if not any(hmac.compare_digest(body.access_code.encode(), code.encode()) for code in accepted_codes):
         raise HTTPException(status_code=401, detail="Incorrect access code.")
     return {"token": sign_token(int(time.time()) + TOKEN_TTL), "expires_in": TOKEN_TTL}
 
